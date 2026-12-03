@@ -1,20 +1,40 @@
-import React from "react";
-import { Outlet } from "react-router-dom";
+import { useEffect } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
-const Layout = () => {
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
+export default function Layout() {
   return (
-    <div className="flex overflow-hidden h-[100vh] relative ">
-      <div className="flex-[0.2] h-[100vh] sticky left-0  max-md:flex-1 z-10 max-md:fixed  ">
-        {" "}
-        <Navbar />
-      </div>
-      <div className=" flex-[0.8] border max-md:ml-[60px] z-0 ">
-        {" "}
-        <Outlet />
+    <div className="min-h-screen bg-paper text-ink">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:border focus:border-ink focus:bg-paper focus:px-4 focus:py-2 focus:text-sm focus:font-medium"
+      >
+        Skip to content
+      </a>
+
+      <ScrollToTop />
+      <Navbar />
+
+      <div className="md:pl-[248px]">
+        <main
+          id="main"
+          className="mx-auto w-full max-w-[1480px] px-4 pb-2 md:px-8"
+        >
+          <Outlet />
+          <Footer />
+        </main>
       </div>
     </div>
   );
-};
-
-export default Layout;
+}

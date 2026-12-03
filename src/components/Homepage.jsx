@@ -1,105 +1,168 @@
-import React from "react";
-import Card from "./Cards/Card";
-
+import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { FiArrowRight } from "react-icons/fi";
 import { useGetCryptosQuery } from "../services/cryptoApi";
-import { useState } from "react";
-import Cryptocurrencies from "./Cryptocurrencies";
+import PageHeader from "./ui/PageHeader";
+import SectionHeader from "./ui/SectionHeader";
+import MarketTape from "./MarketTape";
+import MarketBreadth from "./MarketBreadth";
+import CoinTable from "./CoinTable";
 import News from "./News";
-import Loader from "./Loader";
+import ErrorState from "./ui/ErrorState";
+import {
+  Skeleton,
+  StatsSkeleton,
+  TableSkeleton,
+} from "./ui/Skeleton";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import {
+  formatCompactCurrency,
+  formatNumber,
+  formatUpdatedAt,
+  toNumber,
+} from "../utils/format";
 
-const Homepage = () => {
-  const { data, isFetching } = useGetCryptosQuery();
-  const [btnclc, setbtnclc] = useState(false);
-  const globalStats = data?.data?.stats;
-  const coins = data?.data?.coins || [];
-  const top10Coins = coins.slice(0, 10);
-  console.log(top10Coins);
-  const displayCoins = btnclc ? coins : top10Coins;
-  console.log(data);
+const toGlobalMarketCap = (value) => {
+  const amount = toNumber(value);
+  return amount > 0 && amount < 1_000_000 ? amount * 1_000_000_000 : amount;
+};
 
-  if (isFetching) {
-    return <Loader />;
+export default function Homepage() {
+  useDocumentTitle("Market overview · Cryptoverse");
+
+  const { data, isFetching, isError, refetch, fulfilledTimeStamp } =
+    useGetCryptosQuery(100);
+
+  const stats = data?.data?.stats;
+  const coins = useMemo(() => data?.data?.coins ?? [], [data]);
+  const updatedAt = formatUpdatedAt(fulfilledTimeStamp);
+
+  const statItems = stats
+    ? [
+        {
+          label: "Market cap",
+          value: formatCompactCurrency(toGlobalMarketCap(stats.totalMarketCap)),
+          hint: "Total value tracked",
+        },
+        {
+          label: "24h volume",
+          value: formatCompactCurrency(stats.total24hVolume),
+          hint: "Traded in the last day",
+        },
+        {
+          label: "Assets",
+          value: formatNumber(stats.total),
+          hint: "Listed on Coinranking",
+        },
+        {
+          label: "Exchanges",
+          value: formatNumber(stats.totalExchanges),
+          hint: "Venues tracked",
+        },
+        {
+          label: "Markets",
+          value: formatNumber(stats.totalMarkets),
+          hint: "Active trading pairs",
+        },
+      ]
+    : [];
+
+  const header = (
+    <PageHeader
+      title="Market overview"
+      description="A live read on prices, market breadth, and the stories moving crypto. Built for a quick check, not a trading terminal."
+      updatedAt={updatedAt}
+      onRefresh={refetch}
+      refreshing={isFetching}
+    />
+  );
+
+  if (isError) {
+    return (
+      <div className="pb-4">
+        {header}
+        <div className="mt-6">
+          <ErrorState
+            title="Market data is unavailable"
+            message="Coinranking didn't respond. Check your connection and try again — the page will reload the latest prices."
+            onRetry={refetch}
+            retrying={isFetching}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (isFetching && !data) {
+    return (
+      <div className="pb-4">
+        {header}
+        <div className="mt-6">
+          <Skeleton className="h-[42px] w-full" />
+        </div>
+        <div className="mt-8">
+          <StatsSkeleton items={5} />
+        </div>
+        <div className="mt-10">
+          <Skeleton className="h-6 w-44" />
+          <div className="mt-4">
+            <TableSkeleton rows={8} />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="  flex flex-col w-full h-[100%] overflow-auto bg-gray-50 ">
-      <h1 className="text-4xl  font-semibold mb-4 px-4 py-2 ">
-        Global Crypto Stats
-      </h1>
-      <div className="flex flex-row flex-wrap px-1 w-full justify-between ">
-        <div className="w-1/2 min-w-[300px] px-3 ">
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">
-              Total CryptoCurrencies
-            </h1>
+    <div className="pb-4">
+      {header}
 
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              {globalStats.total}
-            </h1>
-          </div>
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">Total MarketCap</h1>
+      <MarketTape coins={coins} />
 
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              {globalStats.totalMarketCap > 1000000000
-                ? `$${(globalStats.totalMarketCap / 1000000000000).toFixed(1)}T`
-                : `$${(globalStats.totalMarketCap / 1000000000).toFixed(1)}B`}
-            </h1>
-          </div>
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">
-              Total CryptoCurrencies
-            </h1>
+      {statItems.length > 0 && (
+        <dl className="mt-8 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
+          {statItems.map(({ label, value, hint }) => (
+            <div key={label} className="bg-surface p-4 md:p-5">
+              <dt className="font-mono text-xs uppercase tracking-[0.14em] text-muted">
+                {label}
+              </dt>
+              <dd className="num mt-2 text-2xl font-medium tracking-[-0.03em] text-ink md:text-[1.65rem]">
+                {value}
+              </dd>
+              <dd className="m-0 mt-1.5 text-xs leading-snug text-muted">
+                {hint}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              12150
-            </h1>
-          </div>
+      <MarketBreadth coins={coins} />
+
+      <section className="mt-10" aria-labelledby="top-assets-heading">
+        <SectionHeader
+          id="top-assets-heading"
+          title="Top assets"
+          description="The ten largest cryptocurrencies by market cap."
+          action={
+            <Link
+              to="/crypto-currencies"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-ink transition-colors hover:text-up"
+            >
+              All markets
+              <FiArrowRight aria-hidden="true" />
+            </Link>
+          }
+        />
+        <div className="mt-1">
+          <CoinTable
+            coins={coins.slice(0, 10)}
+            caption="Top ten cryptocurrencies by market capitalization"
+          />
         </div>
-        <div className="w-1/2 min-w-[300px] px-3 ">
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">Total Exchanges</h1>
+      </section>
 
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              {globalStats.totalExchanges}
-            </h1>
-          </div>
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">Total 24h Volume</h1>
-
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              {globalStats.totalMarketCap > 1000000000
-                ? `$${(globalStats.total24hVolume / 1000000000).toFixed(1)}B`
-                : `$${(globalStats.total24hVolume / 1000000).toFixed(1)}M`}
-            </h1>
-          </div>
-          <div className="mb-10">
-            <h1 className="text-gray-500 font-medium ">Total Markets</h1>
-
-            <h1 className="text-2xl font-semibold text-gray-70000 mt-2 ">
-              {globalStats.totalMarkets > 1000
-                ? `${(globalStats.totalMarkets / 1000).toFixed(1)}k`
-                : globalStats.totalMarkets}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-col w-full  ">
-          <div className="flex justify-between px-3 ">
-            <h1 className="text-4xl font-semibold mb-4 ">
-              Top 10 Cryptos In The World
-            </h1>
-          </div>
-          <div>
-            <Cryptocurrencies count={10} />
-          </div>
-        </div>
-        <div className="flex overflow-hidden flex-col w-full mt-4 ">
-          <News count={5} />
-        </div>
-      </div>
+      <News count={3} compact />
     </div>
   );
-};
-
-export default Homepage;
+}

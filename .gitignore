@@ -23,3 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 *.env
+
+# Local agent tooling and review artifacts
+.agent/
+.agents/
+.codex/
+.cursor/
+.gemini/
+.impeccable/
+.opencode/
+.tmp-*
